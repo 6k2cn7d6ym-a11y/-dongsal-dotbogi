@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>동네살림돋보기 — 우리 동네 살림 한눈에</title>
+<meta name="description" content="서울 25개 자치구 살림을 시민이 한눈에 들여다볼 수 있는 도구. 들어온 돈, 나간 돈, 5년 추세, 옆 동네 비교까지.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/[email protected]/dist/web/static/pretendard.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    background: #fafaf9; color: #1c1c1a; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  header { margin-bottom: 1.5rem; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #666; }
+
+  .controls { display: flex; gap: 8px; align-items: center; margin: 1.25rem 0 1.75rem; flex-wrap: wrap; }
+  select {
+    flex: 1; min-width: 160px; height: 40px; padding: 0 12px;
+    border: 1px solid #d4d3cd; border-radius: 8px; background: white;
+    font-size: 15px; font-family: inherit; color: #1c1c1a; appearance: none;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3e%3cpath d='M2 4l4 4 4-4' stroke='%23666' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+  }
+  .geo-btn {
+    height: 40px; padding: 0 14px; border: 1px solid #d4d3cd; border-radius: 8px;
+    background: white; font-size: 13px; font-family: inherit; cursor: pointer; color: #444;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .geo-btn:hover { background: #f1efe8; }
+  .geo-btn:active { transform: scale(0.98); }
+
+  .hero {
+    background: white; border: 0.5px solid #e8e6e0; border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 1.75rem;
+  }
+  .hero-line { font-size: 15px; line-height: 1.65; color: #2c2c2a; }
+  .hero-line .a-self { color: #0F6E56; font-weight: 500; }
+  .hero-line .a-dep { color: #854F0B; font-weight: 500; }
+  .hero-line .a-welfare { color: #993556; font-weight: 500; }
+  .hero-meta {
+    display: flex; gap: 16px; margin-top: 14px; padding-top: 14px;
+    border-top: 0.5px solid #ece9e3; font-size: 12px; color: #777; flex-wrap: wrap;
+  }
+  .hero-meta b { color: #444; font-weight: 500; }
+
+  .section { margin-bottom: 2rem; }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  .section-title { font-size: 16px; font-weight: 600; color: #1c1c1a; }
+  .section-tag { font-size: 11px; color: #888; }
+  .section-desc { font-size: 12px; color: #888; margin-bottom: 12px; line-height: 1.55; }
+
+  .bar-100 {
+    display: flex; height: 44px; border-radius: 8px; overflow: hidden;
+    font-size: 13px; font-weight: 500; color: white;
+  }
+  .seg {
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+    white-space: nowrap; transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .legend {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px 12px; margin-top: 12px; font-size: 12px;
+  }
+  .legend-item .lab { font-weight: 500; color: #1c1c1a; margin-bottom: 3px; display: flex; align-items: center; gap: 6px; }
+  .legend-item .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+  .legend-item .det { color: #777; line-height: 1.5; }
+
+  .field-row {
+    background: white; border: 0.5px solid #e8e6e0; border-radius: 8px;
+    margin-bottom: 6px; overflow: hidden;
+  }
+  .field-row-head {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    cursor: pointer; user-select: none;
+  }
+  .field-row-head:hover { background: #f7f5ef; }
+  .field-row-name { width: 110px; font-size: 13px; color: #1c1c1a; flex-shrink: 0; }
+  .field-row-bar {
+    flex: 1; height: 14px; background: #f1efe8; border-radius: 3px; overflow: hidden;
+  }
+  .field-row-bar-fill { height: 100%; background: #B4B2A9; border-radius: 3px; }
+  .field-row-pct { width: 50px; text-align: right; font-size: 12px; color: #444; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .field-row-arrow { width: 12px; color: #999; font-size: 10px; flex-shrink: 0; transition: transform 0.2s; }
+  .field-row.open .field-row-arrow { transform: rotate(180deg); }
+  .field-row-detail {
+    max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out;
+    border-top: 0 solid #ece9e3;
+  }
+  .field-row.open .field-row-detail { max-height: 600px; border-top: 0.5px solid #ece9e3; }
+  .sect-list { padding: 12px 14px; }
+  .sect-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .sect-row:last-child { margin-bottom: 0; }
+  .sect-name { width: 130px; font-size: 12px; color: #555; flex-shrink: 0; }
+  .sect-bar { flex: 1; height: 9px; background: #f1efe8; border-radius: 2px; overflow: hidden; }
+  .sect-bar-fill { height: 100%; background: #D4537E; opacity: 0.7; border-radius: 2px; }
+  .sect-pct { width: 70px; text-align: right; font-size: 11px; color: #777; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+  .compare-row {
+    display: flex; align-items: center; gap: 10px; padding: 9px 0;
+    border-bottom: 0.5px solid #f0eee7; font-size: 13px;
+  }
+  .compare-row:last-child { border-bottom: none; }
+  .compare-name { width: 110px; color: #555; flex-shrink: 0; font-size: 12px; }
+  .compare-vals { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #777; }
+  .compare-vals b { color: #1c1c1a; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .compare-arrow { color: #aaa; }
+  .compare-change {
+    width: 70px; text-align: right; font-size: 12px; font-weight: 500;
+    flex-shrink: 0; font-variant-numeric: tabular-nums;
+  }
+  .change-up { color: #BA7517; }
+  .change-down { color: #1f5b34; }
+  .change-flat { color: #888; }
+  .change-warn { color: #993556; font-weight: 600; }
+
+  /* 5년 추세 행 */
+  .trend-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 0;
+    border-bottom: 0.5px solid #f0eee7;
+  }
+  .trend-row:last-child { border-bottom: none; }
+  .trend-name { width: 100px; font-size: 12px; color: #1c1c1a; flex-shrink: 0; font-weight: 500; }
+  .trend-spark { flex: 1; min-width: 0; }
+  .trend-spark svg { display: block; width: 100%; height: 38px; }
+  .trend-meta {
+    width: 92px; flex-shrink: 0; text-align: right; font-size: 11px;
+    color: #777; font-variant-numeric: tabular-nums; line-height: 1.45;
+  }
+  .trend-meta .delta { font-weight: 600; font-size: 12px; display: block; }
+  .trend-counter {
+    margin-top: 1rem; padding: 10px 14px;
+    background: #fef6e7; border: 0.5px solid #f0d68a; border-radius: 8px;
+    font-size: 12px; color: #5e3a08; line-height: 1.55;
+  }
+  .trend-counter b { font-weight: 500; }
+  .trend-counter.empty { background: #ecf5ee; border-color: #b9d8c0; color: #1f5b34; }
+
+  .signal-banner {
+    background: #fef6e7; border: 0.5px solid #f0d68a; border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 1.25rem; font-size: 13px; line-height: 1.55; color: #5e3a08;
+  }
+  .signal-banner.ok { background: #ecf5ee; border-color: #b9d8c0; color: #1f5b34; }
+  .signal-banner b { font-weight: 500; }
+
+  .ind-group-title {
+    font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.05em;
+    margin: 1.25rem 0 10px;
+  }
+  .indicator { margin-bottom: 1.1rem; }
+  .ind-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .ind-name { font-size: 14px; font-weight: 500; color: #1c1c1a; }
+  .ind-status { font-size: 11px; }
+  .status-warn { color: #BA7517; }
+  .status-good { color: #1f5b34; }
+  .status-neutral { color: #888; }
+
+  .dot-row {
+    position: relative; height: 28px; background: #f1efe8; border-radius: 5px;
+  }
+  .dot {
+    position: absolute; top: 11px; width: 6px; height: 6px; border-radius: 50%;
+    background: #B4B2A9; transform: translateX(-3px);
+  }
+  .dot.me {
+    width: 13px; height: 13px; top: 7.5px; background: #D4537E;
+    transform: translateX(-6.5px); z-index: 2; box-shadow: 0 0 0 2px white;
+  }
+  .dot.me.warn { background: #BA7517; }
+  .avg-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #888; opacity: 0.4; }
+  .scale { display: flex; justify-content: space-between; font-size: 10px; color: #999; margin-top: 4px; }
+  .ind-stats { display: flex; gap: 12px; font-size: 11px; color: #777; margin-top: 5px; flex-wrap: wrap; }
+  .ind-stats b { color: #1c1c1a; font-weight: 500; }
+
+  .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .action-link {
+    font-size: 12px; padding: 6px 11px; border: 0.5px solid #d4d3cd; border-radius: 7px;
+    background: white; color: #444; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .action-link:hover { background: #f1efe8; color: #1c1c1a; }
+  .action-link::after { content: '↗'; font-size: 11px; opacity: 0.5; }
+
+  footer {
+    margin-top: 3rem; padding-top: 1.25rem; border-top: 0.5px solid #e8e6e0;
+    font-size: 11px; color: #999; line-height: 1.6;
+  }
+  .loading { text-align: center; padding: 4rem 1rem; color: #888; font-size: 14px; }
+
+  @media (max-width: 480px) {
+    .field-row-name, .compare-name { width: 90px; font-size: 12px; }
+    .field-row-pct, .compare-change { width: 50px; font-size: 11px; }
+    .sect-name { width: 100px; }
+    h1 { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>동네살림돋보기</h1>
+  <div class="subtitle">우리 동네 살림 한눈에 · 서울 25개 자치구</div>
+  <div style="font-size: 11px; color: #999; margin-top: 6px;">지방재정365 Open API 기반 · 결산 2020~2024 · 예산 2026</div>
+</header>
+<div class="controls">
+  <select id="district-select" aria-label="자치구 선택"><option value="">자치구를 불러오는 중...</option></select>
+  <button class="geo-btn" id="geo-btn" type="button">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="2.5"/><line x1="7" y1="0.5" x2="7" y2="2.5"/><line x1="7" y1="11.5" x2="7" y2="13.5"/><line x1="0.5" y1="7" x2="2.5" y2="7"/><line x1="11.5" y1="7" x2="13.5" y2="7"/></svg>
+    내 위치
+  </button>
+</div>
+<div id="content"><div class="loading">데이터 불러오는 중...</div></div>
+<footer>
+  <div style="margin-bottom: 8px;"><b style="color:#555;font-weight:500;">데이터 출처</b></div>
+  <div style="margin-bottom: 4px;">행정안전부 <a href="https://lofin.mois.go.kr" target="_blank" rel="noopener" style="color:#666;text-decoration:underline;">지방재정365</a> Open API · 공공누리 제1유형 (출처 표시)</div>
+  <div style="margin-bottom: 4px;">세입: 2024년 결산 (재원별·회계별)</div>
+  <div style="margin-bottom: 4px;">세출 결산: 2020~2024년 (기능별·성질별·구조별, 5년 시계열)</div>
+  <div style="margin-bottom: 4px;">세출 예산: 2026년 본예산 (4월 27일 기준 집행 포함)</div>
+  <div style="margin-bottom: 12px;">인구·세대수: 행정안전부 주민등록 인구통계 (KOSIS, 2026년 1분기 기준)</div>
+  <div style="margin-bottom: 4px;"><b style="color:#555;font-weight:500;">갱신일</b> 2026.04.28</div>
+  <div style="margin-top: 12px; padding-top: 12px; border-top: 0.5px solid #eee;">
+    이 도구는 들여다볼 신호를 제공할 뿐, 낭비 여부를 단정하지 않습니다. 최종 판단은 시민이 직접 합니다.
+    <br>시그널 평가는 25개 자치구 평균 대비 상대 비교이며, 통계학적 임계값이 아닙니다.
+  </div>
+</footer>
+</div>
+
+<script>
+const FIELD_GROUPS = {
+  welfare: { name: '복지·보건·교육', color: '#D4537E', codes: ['080', '090', '050'] },
+  infra: { name: '환경·교통·국토', color: '#1D9E75', codes: ['070', '120', '140', '100'] },
+  admin: { name: '행정·안전', color: '#5F5E5A', codes: ['010', '020', '160'] },
+  etc: { name: '문화·산업·기타', color: '#888780', codes: ['060', '110', '900'] },
+};
+const NATURE_COLORS = { transfer: '#BA7517', personnel: '#7F77DD', capital: '#378ADD', operating: '#5F5E5A', etc: '#B4B2A9' };
+const NATURE_LABELS = { transfer: '이전경비', personnel: '인건비', capital: '자본지출', operating: '운영비', etc: '기타' };
+const NATURE_DESC = {
+  transfer: '보조금·민간단체·자치단체 지원',
+  personnel: '공무원 임금',
+  capital: '시설·자산 투자',
+  operating: '행정 운영비',
+  etc: '예비비·반환금·기금',
+};
+
+let DATA = null;
+let currentCode = '1135000';
+
+async function init() {
+  try {
+    const resp = await fetch('data.json');
+    DATA = await resp.json();
+    populateSelect();
+    render(currentCode);
+  } catch (e) {
+    document.getElementById('content').innerHTML = '<div class="loading">데이터 로딩 실패. data.json이 같은 폴더에 있는지 확인해주세요.</div>';
+    console.error(e);
+  }
+}
+
+function populateSelect() {
+  const sel = document.getElementById('district-select');
+  const codes = Object.keys(DATA.districts).sort((a, b) => DATA.districts[a].name.localeCompare(DATA.districts[b].name, 'ko'));
+  sel.innerHTML = codes.map(c => `<option value="${c}">${DATA.districts[c].name}</option>`).join('');
+  sel.value = currentCode;
+  sel.addEventListener('change', e => { currentCode = e.target.value; render(currentCode); });
+}
+
+function geoFind() {
+  if (!navigator.geolocation) { alert('위치 정보를 지원하지 않는 브라우저입니다.'); return; }
+  const btn = document.getElementById('geo-btn');
+  const origHTML = btn.innerHTML;
+  btn.textContent = '위치 확인 중...';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude } = pos.coords;
+      let nearest = null, minDist = Infinity;
+      for (const [code, d] of Object.entries(DATA.districts)) {
+        const dlat = d.lat - latitude, dlon = d.lon - longitude;
+        const dist = Math.sqrt(dlat * dlat + dlon * dlon);
+        if (dist < minDist) { minDist = dist; nearest = code; }
+      }
+      if (nearest) {
+        currentCode = nearest;
+        document.getElementById('district-select').value = nearest;
+        render(nearest);
+      }
+      btn.innerHTML = origHTML;
+    },
+    err => {
+      btn.innerHTML = origHTML;
+      if (err.code === 1) alert('위치 권한이 거부되었습니다.');
+      else alert('위치를 가져올 수 없습니다.');
+    }
+  );
+}
+
+function fmt(n) {
+  if (!n || n === 0) return '0';
+  if (n >= 1e12) return (n / 1e12).toFixed(2) + '조';
+  if (n >= 1e8) return Math.round(n / 1e8).toLocaleString() + '억';
+  if (n >= 1e4) return Math.round(n / 1e4).toLocaleString() + '만';
+  return Math.round(n).toLocaleString();
+}
+
+function render(code) {
+  const d = DATA.districts[code];
+  if (!d) return;
+
+  const totalRevWithFund = d.revenue.total_with_fund || d.revenue.total;
+  const totalExp = d.expense_settlement_2024 || 0;
+  const householdMonthly = totalExp > 0 && d.households > 0 ? totalExp / d.households / 12 : 0;
+  const fields = d.expense.fields;
+  const grouped = {};
+  for (const [gkey, g] of Object.entries(FIELD_GROUPS)) {
+    let pct = 0;
+    for (const fc of g.codes) if (fields[fc]) pct += fields[fc].pct;
+    grouped[gkey] = { ...g, pct: Math.round(pct * 10) / 10 };
+  }
+
+  const sigs = {
+    yebi: evalSig(d.signals.yebi_rate, DATA.seoul_stats.yebi_rate, 'higher_warn'),
+    boe: evalSig(d.signals.boe_rate, DATA.seoul_stats.boe_rate, 'higher_warn'),
+    gw: evalSig(d.signals.gw_rate, DATA.seoul_stats.gw_rate, 'higher_warn'),
+    self: evalSig(d.signals.self_rate, DATA.seoul_stats.self_rate, 'neutral'),
+    transfer: evalSig(d.settlement_2024_by_nature.groups.transfer.pct, DATA.seoul_nature_stats.transfer, 'neutral'),
+    personnel: evalSig(d.settlement_2024_by_nature.groups.personnel.pct, DATA.seoul_nature_stats.personnel, 'higher_warn'),
+    capital: evalSig(d.settlement_2024_by_nature.groups.capital.pct, DATA.seoul_nature_stats.capital, 'neutral'),
+    operating: evalSig(d.settlement_2024_by_nature.groups.operating.pct, DATA.seoul_nature_stats.operating, 'higher_warn'),
+  };
+
+  const warnList = Object.entries(sigs).filter(([k, v]) => v.status === 'warn');
+  let bannerHtml = '';
+  if (warnList.length > 0) {
+    const labels = { yebi: '일반예비비', boe: '업무추진비', gw: '의회 국외여비', personnel: '인건비 비중', operating: '운영비 비중' };
+    bannerHtml = `<b>${d.name}에서 들여다볼 항목 ${warnList.length}가지</b><br>`
+      + warnList.map(([k, v]) => `${labels[k] || k} (평균의 ${v.ratio}배, ${v.rank}위)`).join(' · ');
+  } else {
+    bannerHtml = `<b>${d.name}는 8개 시그널 모두 25개 자치구 평균 부근입니다.</b> 통상 의심받는 항목들에서 두드러진 이상은 없습니다.`;
+  }
+
+  const compareRows = Object.entries(d.budget_vs_settle || {}).sort((a, b) => b[1].budget_2026 - a[1].budget_2026);
+
+  let html = '';
+  html += `<div class="hero">
+    <div class="hero-line">
+      ${d.name}는 100원 중 <span class="a-self">${d.revenue.self_rate}원</span>만 자체적으로 벌고,
+      나머지 <span class="a-dep">${Math.round(100 - d.revenue.self_rate - d.revenue.p100.surplus)}원</span>은 외부에서 받아옵니다.
+      그 100원의 <span class="a-welfare">${Math.round(grouped.welfare.pct)}원</span>이 복지·보건·교육으로 갑니다.
+    </div>
+    <div class="hero-meta">
+      <span>총 세입 <b>${fmt(totalRevWithFund)}원</b></span>
+      <span>총 세출 <b>${fmt(totalExp)}원</b></span>
+      <span>가구당 월 <b>${fmt(householdMonthly)}원</b></span>
+    </div>
+  </div>`;
+
+  // 들어온 돈
+  html += `<div class="section">
+    <div class="section-head"><span class="section-title">들어온 돈 100원</span><span class="section-tag">2024 결산 · 재원별</span></div>
+    <div class="bar-100">
+      <div class="seg" style="width:${d.revenue.self_rate}%; background:#1D9E75;">${d.revenue.self_rate}</div>
+      <div class="seg" style="width:${100 - d.revenue.self_rate - d.revenue.p100.surplus}%; background:#BA7517;">${Math.round(100 - d.revenue.self_rate - d.revenue.p100.surplus)}</div>
+      <div class="seg" style="width:${d.revenue.p100.surplus}%; background:#888780;">${d.revenue.p100.surplus}</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="lab"><span class="sw" style="background:#1D9E75"></span>자체수입</div><div class="det">지방세 ${d.revenue.p100.jibangse} · 세외 ${d.revenue.p100.seoeoi}</div></div>
+      <div class="legend-item"><div class="lab"><span class="sw" style="background:#BA7517"></span>외부 의존</div><div class="det">국고 ${d.revenue.p100.gukgo} · 시도 ${d.revenue.p100.sido} · 조정 ${d.revenue.p100.jojeong}</div></div>
+      <div class="legend-item"><div class="lab"><span class="sw" style="background:#888780"></span>잉여·내부</div><div class="det">전년 이월금 등</div></div>
+    </div>
+  </div>`;
+
+  // 나간 돈
+  html += `<div class="section">
+    <div class="section-head"><span class="section-title">나간 돈 100원</span><span class="section-tag">2026 예산 · 분야별</span></div>
+    <div class="bar-100" style="margin-bottom: 14px;">
+      ${Object.entries(grouped).map(([k, g]) => `<div class="seg" style="width:${g.pct}%; background:${g.color};">${g.pct >= 8 ? `${g.name.split('·')[0]} ${Math.round(g.pct)}` : ''}</div>`).join('')}
+    </div>
+    <div class="section-desc">분야 클릭 → 부문별 분해 (2024 결산 기준)</div>
+    <div id="field-list">
+      ${Object.entries(fields).sort((a, b) => b[1].budget - a[1].budget).map(([fc, f]) => {
+        const sectData = d.settlement_2024_by_field && d.settlement_2024_by_field[fc];
+        const hasDetail = sectData && sectData.sects && sectData.sects.length > 1;
+        let groupColor = '#888';
+        for (const [gk, g] of Object.entries(FIELD_GROUPS)) if (g.codes.includes(fc)) { groupColor = g.color; break; }
+        return `<div class="field-row" data-fc="${fc}">
+          <div class="field-row-head"${hasDetail ? ` onclick="toggleField('${fc}')"` : ''}>
+            <div class="field-row-name">${f.name}</div>
+            <div class="field-row-bar"><div class="field-row-bar-fill" style="width:${f.pct}%; background:${groupColor};"></div></div>
+            <div class="field-row-pct">${f.pct}%</div>
+            ${hasDetail ? '<div class="field-row-arrow">▾</div>' : '<div class="field-row-arrow">·</div>'}
+          </div>
+          ${hasDetail ? `<div class="field-row-detail"><div class="sect-list">
+            ${sectData.sects.map(s => `<div class="sect-row">
+              <div class="sect-name">${s.sect_nm}</div>
+              <div class="sect-bar"><div class="sect-bar-fill" style="width:${s.pct}%; background:${groupColor};"></div></div>
+              <div class="sect-pct">${s.pct}% · ${fmt(s.amount)}</div>
+            </div>`).join('')}
+          </div></div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+
+  // 돈의 종류
+  html += `<div class="section">
+    <div class="section-head"><span class="section-title">돈의 종류 100원</span><span class="section-tag">2024 결산 · 성질별</span></div>
+    <div class="section-desc">자치구는 보통 받은 돈을 다시 외부로 흘려보내는 구조입니다.</div>
+    <div class="bar-100">
+      ${Object.entries(d.settlement_2024_by_nature.groups).map(([k, g]) => `<div class="seg" style="width:${g.pct}%; background:${NATURE_COLORS[k]};">${g.pct >= 9 ? `${NATURE_LABELS[k]} ${Math.round(g.pct)}` : ''}</div>`).join('')}
+    </div>
+    <div class="legend">
+      ${Object.entries(d.settlement_2024_by_nature.groups).map(([k, g]) => `<div class="legend-item">
+        <div class="lab"><span class="sw" style="background:${NATURE_COLORS[k]}"></span>${NATURE_LABELS[k]} ${g.pct}%</div>
+        <div class="det">${NATURE_DESC[k]}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+
+  // 5년 추세 + 2026 예산 (정당성 분석)
+  const YEARS = ['2020','2021','2022','2023','2024'];
+  const trendRows = Object.entries(d.budget_vs_settle || {})
+    .map(([fc, c]) => {
+      const ts = d.field_settlement_ts && d.field_settlement_ts[fc] ? d.field_settlement_ts[fc] : {};
+      const tsVals = YEARS.map(y => ts[y] || 0);
+      const has5yr = tsVals.filter(v => v > 0).length >= 3;
+      const avg5 = has5yr ? tsVals.reduce((a, b) => a + b, 0) / tsVals.filter(v => v > 0).length : c.settled_2024;
+      const trendDelta = has5yr && avg5 > 0 ? ((c.budget_2026 - avg5) / avg5 * 100) : c.change_pct;
+      return { fc, c, ts, tsVals, avg5, trendDelta, has5yr };
+    })
+    .sort((a, b) => b.c.budget_2026 - a.c.budget_2026);
+
+  // 추세 거꾸로 가는 분야 자동 감지 (5년간 -방향이었는데 예산은 +방향, 또는 반대)
+  const counterTrend = trendRows.filter(r => {
+    if (!r.has5yr) return false;
+    const valid = r.tsVals.filter(v => v > 0);
+    if (valid.length < 3) return false;
+    const trend5yr = (r.tsVals[r.tsVals.length - 1] - r.tsVals[0]) / (r.tsVals[0] || 1);
+    return (trend5yr < -0.3 && r.c.change_pct > 30) || (trend5yr > 0.5 && r.c.change_pct < -20) || (Math.abs(r.trendDelta) > 50 && r.c.budget_2026 > 50e8);
+  });
+
+  let counterMsg;
+  if (counterTrend.length > 0) {
+    counterMsg = `<b>5년 추세와 다른 방향의 분야 ${counterTrend.length}곳 발견</b><br>` +
+      counterTrend.slice(0, 3).map(r => {
+        const valid = r.tsVals.filter(v => v > 0);
+        const start = valid[0], end = valid[valid.length - 1];
+        const trend = end > start ? '증가' : '감소';
+        const direction = r.c.change_pct > 0 ? '큰 폭 증액' : '큰 폭 감액';
+        return `<b>${r.c.name}</b>은 5년간 ${trend} 추세였는데, 2026 예산은 ${direction} (${r.c.change_pct > 0 ? '+' : ''}${r.c.change_pct}%)`;
+      }).join('. ');
+  } else {
+    counterMsg = `<b>${d.name}의 분야별 예산은 대체로 5년 추세를 따릅니다.</b> 추세에서 크게 벗어난 분야는 없습니다.`;
+  }
+
+  function sparkline(tsVals, budget2026) {
+    const allVals = [...tsVals.filter(v => v > 0), budget2026];
+    if (allVals.length < 2) return '';
+    const max = Math.max(...allVals), min = Math.min(...allVals);
+    const span = max - min || 1;
+    const w = 100, h = 100;
+    const points = tsVals.map((v, i) => {
+      if (v === 0) return null;
+      const x = (i / 5) * w;
+      const y = h - ((v - min) / span) * (h - 20) - 10;
+      return [x, y];
+    }).filter(Boolean);
+    const budgetX = (5 / 5) * w;
+    const budgetY = h - ((budget2026 - min) / span) * (h - 20) - 10;
+    const linePath = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0] + ',' + p[1]).join(' ');
+    const trendDirection = points.length >= 2 ? (points[points.length - 1][1] < points[0][1] ? 'up' : 'down') : 'flat';
+    const trendColor = '#888';
+    const budgetColor = budgetY < points[points.length - 1][1] ? '#BA7517' : '#1f5b34';
+    return `
+      <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+        <path d="${linePath}" stroke="${trendColor}" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke"/>
+        ${points.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2" fill="${trendColor}"/>`).join('')}
+        <line x1="${points[points.length-1][0]}" y1="${points[points.length-1][1]}" x2="${budgetX}" y2="${budgetY}" stroke="${budgetColor}" stroke-width="1.5" stroke-dasharray="3,2" vector-effect="non-scaling-stroke"/>
+        <circle cx="${budgetX}" cy="${budgetY}" r="3.5" fill="${budgetColor}"/>
+      </svg>
+    `;
+  }
+
+  html += `<div class="section">
+    <div class="section-head">
+      <span class="section-title">5년 추세 → 2026 예산</span>
+      <span class="section-tag">정당성 분석</span>
+    </div>
+    <div class="section-desc">분야별 5년 결산 추이(회색)와 올해 본예산(점). 큰 격차는 5년 패턴을 벗어난 편성으로, 한 번 들여다볼 항목입니다.</div>
+    <div>
+      ${trendRows.map(r => {
+        const valid = r.tsVals.filter(v => v > 0);
+        const has5 = r.has5yr;
+        const cls = r.c.change_pct > 50 ? 'change-warn' : r.c.change_pct > 10 ? 'change-up' : r.c.change_pct < -10 ? 'change-down' : 'change-flat';
+        const sign = r.c.change_pct > 0 ? '+' : '';
+        return `<div class="trend-row">
+          <div class="trend-name">${r.c.name}</div>
+          <div class="trend-spark">${has5 ? sparkline(r.tsVals, r.c.budget_2026) : '<div style="color:#bbb;font-size:11px;text-align:center;">데이터 부족</div>'}</div>
+          <div class="trend-meta">
+            <span class="delta ${cls}">${sign}${r.c.change_pct}%</span>
+            <span>${fmt(valid[valid.length-1] || 0)} → ${fmt(r.c.budget_2026)}</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="trend-counter ${counterTrend.length === 0 ? 'empty' : ''}">${counterMsg}</div>
+  </div>`;
+
+  // 옆 동네 비교
+  html += `<div class="section">
+    <div class="section-head"><span class="section-title">옆 동네와 비교</span><span class="section-tag">25개 자치구 분포에서 ${d.name} 위치</span></div>
+    <div class="signal-banner ${warnList.length === 0 ? 'ok' : ''}">${bannerHtml}</div>
+    <div class="ind-group-title">돈을 어떻게 쓰는가 · 성질별</div>
+    ${renderIndicator('이전경비 비중', d, 'transfer', sigs.transfer, DATA.seoul_nature_stats.transfer, '%', false)}
+    ${renderIndicator('인건비 비중', d, 'personnel', sigs.personnel, DATA.seoul_nature_stats.personnel, '%', false)}
+    ${renderIndicator('자본지출 비중', d, 'capital', sigs.capital, DATA.seoul_nature_stats.capital, '%', false)}
+    ${renderIndicator('운영비 비중', d, 'operating', sigs.operating, DATA.seoul_nature_stats.operating, '%', false)}
+    <div class="ind-group-title">통상 의심받는 항목</div>
+    ${renderIndicator('자체수입 비율', d, 'self', sigs.self, DATA.seoul_stats.self_rate, '%', false)}
+    ${renderIndicator('일반예비비 집행률', d, 'yebi', sigs.yebi, DATA.seoul_stats.yebi_rate, '%', true)}
+    ${renderIndicator('업무추진비 비율', d, 'boe', sigs.boe, DATA.seoul_stats.boe_rate, '%', true)}
+    ${renderIndicator('의회 국외여비 비율', d, 'gw', sigs.gw, DATA.seoul_stats.gw_rate, '%', true)}
+  </div>`;
+
+  document.getElementById('content').innerHTML = html;
+}
+
+function evalSig(value, stats, mode) {
+  const ratio = stats.mean > 0 ? value / stats.mean : 1;
+  const sortedDist = stats.distribution.slice().sort((a, b) => b[2] - a[2]);
+  const idx = sortedDist.findIndex(x => Math.abs(x[2] - value) < 0.0001);
+  const rank = (idx >= 0 ? idx : 0) + 1;
+  let status = 'neutral';
+  if (mode === 'higher_warn') {
+    if (ratio > 1.2) status = 'warn';
+    else if (ratio < 0.85) status = 'good';
+  }
+  return { ratio: ratio.toFixed(2), rank, status, value };
+}
+
+function renderIndicator(name, d, key, ev, stats, unit, showActions) {
+  const value = ev.value;
+  const status = ev.status;
+  const statusLabel = { warn: '평균보다 높음 · 시그널', good: '평균 이하 · 양호', neutral: '평균 부근' }[status];
+  const statusClass = `status-${status}`;
+  const min = stats.min, max = stats.max, span = max - min || 1;
+  const dotsHtml = stats.distribution.map(([dname, dcode, dval]) => {
+    const isMe = dcode === d.code;
+    const left = ((dval - min) / span * 100).toFixed(2);
+    const cls = isMe ? `dot me${status === 'warn' ? ' warn' : ''}` : 'dot';
+    return `<div class="${cls}" style="left:${left}%" title="${dname} ${dval}${unit}"></div>`;
+  }).join('');
+  const avgLeft = ((stats.mean - min) / span * 100).toFixed(2);
+  const formatVal = v => unit === '%' && v < 0.01 ? v.toFixed(4) : (v < 1 ? v.toFixed(3) : v.toFixed(1));
+  const amtMap = { yebi: 'yebi_amount', boe: 'boe_amount', gw: 'gw_amount' };
+  const natMap = { transfer: 'transfer', personnel: 'personnel', capital: 'capital', operating: 'operating' };
+  let amountText = '';
+  if (amtMap[key]) amountText = ` · ${fmt(d.signals[amtMap[key]])}원`;
+  else if (natMap[key]) amountText = ` · ${fmt(d.settlement_2024_by_nature.groups[natMap[key]].amount)}원`;
+  let actionsHtml = '';
+  if (showActions && status === 'warn') {
+    const homepage = (d.urls && d.urls.homepage) || 'https://www.epeople.go.kr';
+    actionsHtml = `<div class="actions">
+      <a class="action-link" href="https://www.epeople.go.kr" target="_blank" rel="noopener">국민신문고</a>
+      <a class="action-link" href="${homepage}" target="_blank" rel="noopener">${d.name}청 홈페이지</a>
+    </div>`;
+  }
+  return `<div class="indicator">
+    <div class="ind-head"><span class="ind-name">${name}</span><span class="ind-status ${statusClass}">${statusLabel}</span></div>
+    <div class="dot-row">${dotsHtml}<div class="avg-line" style="left:${avgLeft}%"></div></div>
+    <div class="scale"><span>${formatVal(min)}${unit}</span><span>${formatVal(max)}${unit}</span></div>
+    <div class="ind-stats">
+      <span><b>${d.name} ${formatVal(value)}${unit}</b>${amountText}</span>
+      <span>25개 평균 ${formatVal(stats.mean)}${unit}</span>
+      <span>25개 중 ${ev.rank}위</span>
+    </div>
+    ${actionsHtml}
+  </div>`;
+}
+
+function toggleField(fc) {
+  const row = document.querySelector(`.field-row[data-fc="${fc}"]`);
+  if (row) row.classList.toggle('open');
+}
+
+document.getElementById('geo-btn').addEventListener('click', geoFind);
+init();
+</script>
+</body>
+</html>
